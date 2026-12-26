@@ -454,7 +454,7 @@ Motion is restrained, fast, and one-directional. It exists to explain what chang
 - Do create hierarchy with surface levels, spacing, typography, and content order before adding more borders or decoration.
 - Do use accent for primary emphasis and success, warning, and danger only for their semantic meanings.
 - Do keep typography concise and scannable with short Title Case headings, muted secondary text, and tabular numbers for metrics.
-- Do keep descriptions and supporting text short; aim for two or three lines so content stays easy to scan.
+- Do delete descriptions and supporting text that repeat what the title or layout already shows; keep what is left to one short line.
 - Do visually align large numbers, prices, temperatures, and metrics with their supporting labels using tight line-height and optical adjustment.
 - Do use elevation deliberately with tokenized surface and overlay shadows; avoid stacking extra custom shadows on elevated components.
 - Do align nested surfaces, images, and custom containers to the same radius scale as the theme.
