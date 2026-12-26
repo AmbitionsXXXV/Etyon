@@ -94,6 +94,10 @@ For multi-step tasks, state a brief plan:
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
+## UI
+
+Follow [DESIGN.md](DESIGN.md) for all UI work, starting from the first mockup.
+
 ## 5. Build, Run, Verify
 
 Before saying a change works, follow the `verify` skill (`.agents/skills/verify/SKILL.md`). It covers installing, checking, testing and launching the app, including in a cloud Linux container, and lists the failures that are expected there. Run only the related tests while working and the full suite once at the end. Report what you did not verify.
