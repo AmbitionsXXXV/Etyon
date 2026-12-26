@@ -168,6 +168,7 @@ Most formatting and common issues are automatically fixed by Oxlint + Oxfmt. Run
 
 ## Learned User Preferences
 
+- Follow [DESIGN.md](DESIGN.md) for all UI work, starting from the first mockup.
 - Always respond in Chinese (中文); when Chinese, English, and symbols appear together, add spaces between Latin/numeric characters and Chinese characters
 - Use arrow function expressions (`const Foo = () => ...`), not function declarations — oxlint `func-style` enforces this
 - Define variables/components before referencing them — oxlint `no-use-before-define` enforces this
