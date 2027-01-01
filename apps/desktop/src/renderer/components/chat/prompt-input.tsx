@@ -1679,7 +1679,8 @@ export const PromptInput = ({
   >(null)
   const attachmentsRef = useRef(attachments)
   attachmentsRef.current = attachments
-  const draftKeyRef = useRef(draftKey)
+  // Set once the draft is restored, so the empty editor never overwrites it.
+  const draftKeyRef = useRef<string | undefined>(undefined)
   const isQueuedMessageEntering = useEntranceGuard({
     ids: queuedMessages.map((message) => message.id)
   })
@@ -2036,14 +2037,12 @@ export const PromptInput = ({
   }, [activePromptTemplateRange, onPromptTemplateQueryChange])
 
   useEffect(() => {
-    editor?.setEditable(!(disabled || isSubmitting))
+    editor?.setEditable(!(disabled || isSubmitting), false)
   }, [disabled, editor, isSubmitting])
 
   // The composer can stay mounted across a session switch, so swap in the
   // session's own draft instead of carrying the previous one over.
   useEffect(() => {
-    draftKeyRef.current = draftKey
-
     if (!(editor && draftKey)) {
       return
     }
@@ -2051,6 +2050,7 @@ export const PromptInput = ({
     editor.commands.setContent(getDraftContent(draftKey) ?? "", {
       emitUpdate: false
     })
+    draftKeyRef.current = draftKey
     syncPromptInputValue(editor)
     updateActiveRanges(editor)
     const savedAttachments = getDraftAttachments(draftKey)
@@ -2062,6 +2062,7 @@ export const PromptInput = ({
     setAttachmentError(null)
 
     return () => {
+      draftKeyRef.current = undefined
       saveDraftAttachments(draftKey, attachmentsRef.current)
     }
   }, [draftKey, editor, syncPromptInputValue, updateActiveRanges])

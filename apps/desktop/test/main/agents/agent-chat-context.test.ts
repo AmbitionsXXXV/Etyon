@@ -153,6 +153,47 @@ describe("agent chat context", () => {
     )
   })
 
+  it("tells the model a denied call was denied, not just the reason", async () => {
+    const approval = { approved: false, id: "approval-1", reason: "改用 pnpm" }
+    convertToModelMessagesMock.mockClear()
+    await prepareAgentChatContext({
+      db: {} as Parameters<typeof prepareAgentChatContext>[0]["db"],
+      mentions: [],
+      messages: [
+        {
+          id: "assistant-1",
+          parts: [
+            {
+              approval,
+              input: {},
+              state: "approval-responded",
+              toolCallId: "call-1",
+              toolName: "bash",
+              type: "dynamic-tool"
+            }
+          ],
+          role: "assistant"
+        }
+      ],
+      projectPath: "/project",
+      sessionId: "session-1",
+      settings: AppSettingsSchema.parse({})
+    })
+
+    expect(convertToModelMessagesMock).toHaveBeenCalledWith([
+      expect.objectContaining({
+        parts: [
+          expect.objectContaining({
+            approval: {
+              ...approval,
+              reason: "The user denied this tool call. Reason: 改用 pnpm"
+            }
+          })
+        ]
+      })
+    ])
+  })
+
   it("builds a normalized memory query from the last three user messages", () => {
     const messages = [
       createTextMessage({

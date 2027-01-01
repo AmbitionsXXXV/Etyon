@@ -4,6 +4,10 @@ import { Cancel01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useState } from "react"
 
+const scrollIntoView = (element: HTMLDivElement | null): void => {
+  element?.scrollIntoView({ block: "nearest" })
+}
+
 /** Deny at once, or open a field and deny with a reason the model can act on. */
 export const ToolDenialActions = ({
   isDisabled,
@@ -46,7 +50,10 @@ export const ToolDenialActions = ({
         {t("chat.toolTrace.denyWithReason")}
       </Button>
       {isReasonOpen ? (
-        <div className="flex basis-full items-center gap-2">
+        <div
+          className="flex basis-full scroll-mb-12 items-center gap-2"
+          ref={scrollIntoView}
+        >
           <TextField
             aria-label={t("chat.toolTrace.denyReasonPlaceholder")}
             autoFocus

@@ -515,9 +515,13 @@ const ToolApprovalActions = ({
       ) : null}
       <ToolDenialActions
         isDisabled={isApprovalActionDisabled}
-        onDeny={(denialReason) =>
-          onApprovalResponse(part, false, { denialReason })
-        }
+        onDeny={(denialReason) => {
+          if (denialReason) {
+            onApprovalResponse(part, false, { denialReason })
+          } else {
+            onApprovalResponse(part, false)
+          }
+        }}
       />
     </motion.div>
   )

@@ -127,6 +127,27 @@ const withoutTaskDisplaySnapshots = (messages: UIMessage[]): UIMessage[] =>
     })
   }))
 
+// Providers send a denied call's reason as the whole tool result, so on its own
+// the user's note would read like the tool's output.
+const withExplicitDenials = (messages: UIMessage[]): UIMessage[] =>
+  messages.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) =>
+      isToolUIPart(part) &&
+      (part.state === "approval-responded" || part.state === "output-denied") &&
+      part.approval.approved === false &&
+      part.approval.reason
+        ? ({
+            ...part,
+            approval: {
+              ...part.approval,
+              reason: `The user denied this tool call. Reason: ${part.approval.reason}`
+            }
+          } as typeof part)
+        : part
+    )
+  }))
+
 export const prepareAgentChatContext = async ({
   db,
   mentions,
@@ -146,7 +167,7 @@ export const prepareAgentChatContext = async ({
     // bytes back into inline data URLs so the model receives the images
     // (fresh `data:` URLs from this turn pass through untouched).
     resolveAttachmentsForModelMessages(
-      withoutTaskDisplaySnapshots(messages)
+      withExplicitDenials(withoutTaskDisplaySnapshots(messages))
     ).then(convertToModelMessages)
   ])
   const { system } = buildMentionContext({
