@@ -40,7 +40,7 @@
 - `Separator`：直接使用 HeroUI `Separator`。
 - `Empty`：根节点使用 HeroUI `EmptyState`，子组件保持原有导出。
 - `Switch` / `Checkbox`：直接使用 HeroUI compound API，仅桥接旧 `checked`、`defaultChecked`、`onCheckedChange`。
-- `Tooltip`：业务侧直接使用 HeroUI `Tooltip` / `Tooltip.Trigger` / `Tooltip.Content`，不再需要 `TooltipProvider`。触发元素是 HeroUI `Button` 时直接放进 `Tooltip`，不要再包 `Tooltip.Trigger`：后者会多出一个无名的可聚焦 `div`，Tab 键会先停在它上面。原来立即出现的 tooltip 要写 `delay={0} closeDelay={0}`；`@etyon/ui/components/tooltip` 已删除。`SidebarMenuButton` 的 `tooltip` prop 没有调用方，随之移除。
+- `Tooltip`：业务侧直接使用 HeroUI `Tooltip` / `Tooltip.Trigger` / `Tooltip.Content`，不再需要 `TooltipProvider`。触发元素是 HeroUI `Button` 时直接放进 `Tooltip`，不要再包 `Tooltip.Trigger`：后者会多出一个无名的可聚焦 `div`，Tab 键会先停在它上面。触发元素是原生 `button` 时，让 `Tooltip.Trigger<"button">` 用 `render` 自己渲染成那个 `button`。HeroUI Pro 聊天按钮的 `tooltip` prop 内部也会这样包一层，所以消息操作按钮不用它，改为外面套 `Tooltip`。原来立即出现的 tooltip 要写 `delay={0} closeDelay={0}`；`@etyon/ui/components/tooltip` 已删除。`SidebarMenuButton` 的 `tooltip` prop 没有调用方，随之移除。
 - `ScrollArea`：改用 HeroUI `ScrollShadow`，`@etyon/ui/components/scroll-area` 已删除。
 - 通知：`sonner` 和 `@etyon/ui/components/sonner` 已移除，根布局挂载 HeroUI `Toast.Provider placement="bottom end"`（保持原来的右下角），业务侧从 `@heroui/react` 导入 `toast`（`toast.error` 对应 `toast.danger`，sonner 的 `action` 对应 `actionProps`）。
 - `Sheet`：`Sidebar` 的窄窗口模式改用 HeroUI `Drawer`，`@etyon/ui/components/sheet` 已删除。

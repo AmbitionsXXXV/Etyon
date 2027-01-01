@@ -99,9 +99,6 @@ import {
 } from "@/renderer/lib/motion"
 import { rpcClient } from "@/renderer/lib/rpc"
 
-// HeroUI v3 Button type omits tabIndex, but Tooltip.Trigger's Focusable needs it on the child; spread bypasses the type restriction
-const FOCUSABLE_TAB_INDEX = { tabIndex: 0 } as Record<string, unknown>
-
 const PROJECT_DIFF_UNSAFE_CSS = `
   :host {
     background: transparent;
@@ -430,7 +427,6 @@ const ProjectFileTree = ({
       size="sm"
       type="button"
       variant="ghost"
-      {...FOCUSABLE_TAB_INDEX}
     >
       <HugeiconsIcon icon={FolderMinusIcon} size={14} strokeWidth={2} />
     </Button>
@@ -446,7 +442,7 @@ const ProjectFileTree = ({
           collapseFoldersButton
         ) : (
           <Tooltip>
-            <Tooltip.Trigger>{collapseFoldersButton}</Tooltip.Trigger>
+            {collapseFoldersButton}
             <Tooltip.Content placement="bottom">
               {collapseFoldersLabel}
             </Tooltip.Content>
@@ -582,29 +578,26 @@ const ProjectFilePreview = ({
           ) : null}
           {hasChanges && relativePath ? (
             <Tooltip>
-              <Tooltip.Trigger>
-                <Button
-                  aria-label={t("chat.projectPanel.viewDiff")}
-                  className="h-6 min-w-0 px-1.5 text-[11px]"
-                  onPress={() =>
-                    requestProjectPanelReveal({
-                      path: relativePath,
-                      view: "diff"
-                    })
-                  }
-                  size="sm"
-                  type="button"
-                  variant="ghost"
-                  {...FOCUSABLE_TAB_INDEX}
-                >
-                  <HugeiconsIcon
-                    icon={GitCompareIcon}
-                    size={13}
-                    strokeWidth={2}
-                  />
-                  {t("chat.projectPanel.viewDiff")}
-                </Button>
-              </Tooltip.Trigger>
+              <Button
+                aria-label={t("chat.projectPanel.viewDiff")}
+                className="h-6 min-w-0 px-1.5 text-[11px]"
+                onPress={() =>
+                  requestProjectPanelReveal({
+                    path: relativePath,
+                    view: "diff"
+                  })
+                }
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                <HugeiconsIcon
+                  icon={GitCompareIcon}
+                  size={13}
+                  strokeWidth={2}
+                />
+                {t("chat.projectPanel.viewDiff")}
+              </Button>
               <Tooltip.Content placement="bottom">
                 {t("chat.projectPanel.viewDiff")}
               </Tooltip.Content>
@@ -1116,20 +1109,17 @@ const CollapsibleFileDiff = ({
         </button>
         {renderDiffHeaderMetadata(fileDiff)}
         <Tooltip>
-          <Tooltip.Trigger>
-            <Button
-              aria-label={t("chat.projectPanel.viewFile")}
-              className="size-6 shrink-0"
-              isIconOnly
-              onPress={handleViewFile}
-              size="sm"
-              type="button"
-              variant="ghost"
-              {...FOCUSABLE_TAB_INDEX}
-            >
-              <HugeiconsIcon icon={FileCodeIcon} size={13} strokeWidth={2} />
-            </Button>
-          </Tooltip.Trigger>
+          <Button
+            aria-label={t("chat.projectPanel.viewFile")}
+            className="size-6 shrink-0"
+            isIconOnly
+            onPress={handleViewFile}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            <HugeiconsIcon icon={FileCodeIcon} size={13} strokeWidth={2} />
+          </Button>
           <Tooltip.Content placement="bottom">
             {t("chat.projectPanel.viewFile")}
           </Tooltip.Content>

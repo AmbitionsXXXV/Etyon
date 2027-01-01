@@ -492,20 +492,18 @@ const ToolApprovalActions = ({
       </Button>
       {canRememberCommandApproval(part) ? (
         <Tooltip>
-          <Tooltip.Trigger>
-            <Button
-              isDisabled={isApprovalActionDisabled}
-              onPress={() =>
-                onApprovalResponse(part, true, { rememberCommand: true })
-              }
-              size="sm"
-              type="button"
-              variant="secondary"
-            >
-              <HugeiconsIcon icon={BrainIcon} size={13} />
-              {t("chat.toolTrace.approveAndRemember")}
-            </Button>
-          </Tooltip.Trigger>
+          <Button
+            isDisabled={isApprovalActionDisabled}
+            onPress={() =>
+              onApprovalResponse(part, true, { rememberCommand: true })
+            }
+            size="sm"
+            type="button"
+            variant="secondary"
+          >
+            <HugeiconsIcon icon={BrainIcon} size={13} />
+            {t("chat.toolTrace.approveAndRemember")}
+          </Button>
           <Tooltip.Content placement="top">
             {t("chat.toolTrace.rememberPatternHint", {
               pattern: rememberPattern
