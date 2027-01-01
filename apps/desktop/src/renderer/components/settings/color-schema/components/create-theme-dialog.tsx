@@ -14,7 +14,10 @@ import { useForm } from "@tanstack/react-form"
 import { useCallback, useEffect, useMemo } from "react"
 
 import { CREATE_THEME_DEFAULT_VALUES } from "../constants/defaults"
-import { CUSTOM_THEME_PRESETS } from "../constants/presets"
+import {
+  CUSTOM_THEME_PRESETS,
+  getPresetColorsForType
+} from "../constants/presets"
 import type { CustomThemePresetRow } from "../constants/presets"
 import { buildCustomThemeFormSchema } from "../utils/form"
 import {
@@ -113,6 +116,25 @@ export const CreateCustomThemeDialog = ({
     [form]
   )
 
+  const handleTypeChange = useCallback(
+    ({ value }: { value: CustomThemeType }) => {
+      const nextColors = getPresetColorsForType(
+        form.getFieldValue("preset"),
+        value
+      )
+
+      if (!nextColors) {
+        return
+      }
+
+      form.setFieldValue("accent", nextColors.accent)
+      form.setFieldValue("background", nextColors.background)
+      form.setFieldValue("secondary", nextColors.secondary)
+      form.setFieldValue("text", nextColors.text)
+    },
+    [form]
+  )
+
   const handleSubmit = useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault()
@@ -154,7 +176,10 @@ export const CreateCustomThemeDialog = ({
                 )}
               </form.Field>
 
-              <form.Field name="type">
+              <form.Field
+                listeners={{ onChange: handleTypeChange }}
+                name="type"
+              >
                 {(field) => (
                   <TypeField
                     field={field}

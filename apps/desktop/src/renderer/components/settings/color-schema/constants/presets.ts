@@ -97,3 +97,10 @@ export const CUSTOM_THEME_PRESETS: readonly {
 ] as const
 
 export type CustomThemePresetRow = (typeof CUSTOM_THEME_PRESETS)[number]
+
+/** The preset's colors for `type`, or null once the user has edited a color. */
+export const getPresetColorsForType = (
+  preset: CustomThemePreset,
+  type: CustomThemeType
+) =>
+  CUSTOM_THEME_PRESETS.find((row) => row.key === preset)?.colors[type] ?? null
