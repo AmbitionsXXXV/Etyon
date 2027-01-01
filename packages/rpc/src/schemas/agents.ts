@@ -230,6 +230,7 @@ export const RememberAgentCommandApprovalOutputSchema = z.object({
 export const RespondToChildApprovalInputSchema = z.object({
   approvalId: z.string().trim().min(1),
   approved: z.boolean(),
+  denialReason: z.string().trim().min(1).optional(),
   rememberCommand: z.boolean().optional()
 })
 

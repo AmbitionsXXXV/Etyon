@@ -25,6 +25,7 @@ import {
 } from "@/main/agents/agent-event-store"
 import type { DelegatedToolCallRecord } from "@/main/agents/agent-event-store"
 import { registerApproval } from "@/main/agents/approval-broker"
+import type { ApprovalResolution } from "@/main/agents/approval-broker"
 import {
   captureBashCheckpoint,
   captureFileCheckpoint
@@ -432,8 +433,11 @@ interface ChildToolDenial {
   status: "denied"
 }
 
-const deniedChildToolResult = (toolName: string): ChildToolDenial => ({
-  error: `The user denied this ${toolName} call. Do not retry it; adjust your approach or leave this change for the parent agent.`,
+const deniedChildToolResult = (
+  toolName: string,
+  denialReason?: string
+): ChildToolDenial => ({
+  error: `The user denied this ${toolName} call. Do not retry it; adjust your approach or leave this change for the parent agent.${denialReason ? ` Reason: ${denialReason}` : ""}`,
   status: "denied"
 })
 
@@ -491,7 +495,8 @@ const runApprovedChildTool = async <T>({
  * stream, and awaits the broker; the abort/expiry paths settle the durable row
  * here (the oRPC responder settles the user-answered path), and either way a
  * follow-up `data-subagent-approval` with the same id reconciles the prompt into
- * its resolved state. Returns whether the call may proceed.
+ * its resolved state. Returns whether the call may proceed, and the user's
+ * reason when it may not.
  */
 const gateChildToolCall = async ({
   approvalNeeded,
@@ -517,9 +522,9 @@ const gateChildToolCall = async ({
   toolCallId: string
   toolName: string
   writer: UIMessageStreamWriter<UIMessage>
-}): Promise<boolean> => {
+}): Promise<Pick<ApprovalResolution, "approved" | "denialReason">> => {
   if (!approvalNeeded) {
-    return true
+    return { approved: true }
   }
 
   const approvalId = await runExclusiveDbWrite(() =>
@@ -582,7 +587,7 @@ const gateChildToolCall = async ({
     type: "data-subagent-approval"
   })
 
-  return resolution.approved
+  return resolution
 }
 
 /**
@@ -648,7 +653,7 @@ export const buildChildWriteTools = ({
           toolName: BASH_TOOL_NAME
         })
         const dangerous = isDangerousShellCommand(command)
-        const approved = await gateChildToolCall({
+        const approval = await gateChildToolCall({
           approvalNeeded: needsShellApproval({
             command,
             isRemembered,
@@ -666,8 +671,8 @@ export const buildChildWriteTools = ({
           writer
         })
 
-        if (!approved) {
-          return deniedChildToolResult(BASH_TOOL_NAME)
+        if (!approval.approved) {
+          return deniedChildToolResult(BASH_TOOL_NAME, approval.denialReason)
         }
 
         return await invoke(
@@ -707,7 +712,7 @@ export const buildChildWriteTools = ({
       description:
         "Apply one or more exact text replacements to a file (requires user approval). Read the file first.",
       execute: async (inputData, { abortSignal, toolCallId }) => {
-        const approved = await gateChildToolCall({
+        const approval = await gateChildToolCall({
           approvalNeeded:
             needsFileEditApproval(permissionMode) ||
             (permissionMode !== "bypass" &&
@@ -724,8 +729,8 @@ export const buildChildWriteTools = ({
           writer
         })
 
-        if (!approved) {
-          return deniedChildToolResult("edit")
+        if (!approval.approved) {
+          return deniedChildToolResult("edit", approval.denialReason)
         }
 
         return await invoke(
@@ -783,7 +788,7 @@ export const buildChildWriteTools = ({
       description:
         "Create or overwrite a file with the given content (requires user approval). Overwriting requires reading the file first.",
       execute: async (inputData, { abortSignal, toolCallId }) => {
-        const approved = await gateChildToolCall({
+        const approval = await gateChildToolCall({
           approvalNeeded:
             needsFileEditApproval(permissionMode) ||
             (permissionMode !== "bypass" &&
@@ -800,8 +805,8 @@ export const buildChildWriteTools = ({
           writer
         })
 
-        if (!approved) {
-          return deniedChildToolResult("write")
+        if (!approval.approved) {
+          return deniedChildToolResult("write", approval.denialReason)
         }
 
         return await invoke(

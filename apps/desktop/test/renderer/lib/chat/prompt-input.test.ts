@@ -6,9 +6,9 @@ import {
   PERMISSION_MODE_OPTIONS,
   applyMentionSelection,
   applyPlanCommandPrefixToPromptEditorJson,
-  buildPromptEditorJsonFromMessage,
   createPromptTemplateCommandText,
   createMentionFromProjectSnapshotItem,
+  editQueuedMessageText,
   extractPromptEditorPayload,
   filterPromptCommandPaletteItems,
   filterPromptTemplateItems,
@@ -533,71 +533,24 @@ describe("prompt input helpers", () => {
     ).toEqual(["coding-guidelines"])
   })
 
-  it("rebuilds editor document json from a queued message and round-trips", () => {
-    const message = {
-      mentions: [
-        {
-          kind: "file" as const,
-          path: "/project/src/renderer/index.ts",
-          relativePath: "src/renderer/index.ts",
-          snapshotId: "snapshot-1"
-        }
-      ],
-      text: "请看 @src/renderer/index.ts 这块"
+  it("keeps only the mentions an edited queued message still names", () => {
+    const kept = {
+      kind: "file" as const,
+      path: "/project/src/a.ts",
+      relativePath: "src/a.ts",
+      snapshotId: "snapshot-1"
     }
+    const dropped = { ...kept, path: "/project/b.ts", relativePath: "b.ts" }
+    const files = [
+      { mediaType: "image/png", type: "file" as const, url: "data:," }
+    ]
 
-    const documentNode = buildPromptEditorJsonFromMessage(message)
-
-    expect(documentNode).toEqual({
-      content: [
-        {
-          content: [
-            {
-              text: "请看 ",
-              type: "text"
-            },
-            {
-              attrs: {
-                kind: "file",
-                path: "/project/src/renderer/index.ts",
-                relativePath: "src/renderer/index.ts",
-                snapshotId: "snapshot-1"
-              },
-              type: "projectMention"
-            },
-            {
-              text: " 这块",
-              type: "text"
-            }
-          ],
-          type: "paragraph"
-        }
-      ],
-      type: "doc"
-    })
-    expect(extractPromptEditorPayload(documentNode)).toEqual(message)
-  })
-
-  it("rebuilds editor document json for plain text without mentions", () => {
     expect(
-      buildPromptEditorJsonFromMessage({
-        mentions: [],
-        text: "重构 agent runtime"
-      })
-    ).toEqual({
-      content: [
-        {
-          content: [
-            {
-              text: "重构 agent runtime",
-              type: "text"
-            }
-          ],
-          type: "paragraph"
-        }
-      ],
-      type: "doc"
-    })
+      editQueuedMessageText(
+        { files, id: "q1", mentions: [kept, dropped], text: "@src/a.ts @b.ts" },
+        "只看 @src/a.ts"
+      )
+    ).toEqual({ files, id: "q1", mentions: [kept], text: "只看 @src/a.ts" })
   })
 
   it("splits prompt text into ordered inline mention display parts", () => {
@@ -668,24 +621,6 @@ describe("prompt input helpers", () => {
         type: "text"
       }
     ])
-    expect(
-      buildPromptEditorJsonFromMessage({
-        mentions: [mention],
-        text: "这个元素 @h1#main-title 的文字是什么"
-      })
-    ).toEqual({
-      content: [
-        {
-          content: [
-            { text: "这个元素 ", type: "text" },
-            { attrs: mention, type: "projectMention" },
-            { text: " 的文字是什么", type: "text" }
-          ],
-          type: "paragraph"
-        }
-      ],
-      type: "doc"
-    })
   })
 
   it("maps every permission mode to a composer option and cycles in order", () => {

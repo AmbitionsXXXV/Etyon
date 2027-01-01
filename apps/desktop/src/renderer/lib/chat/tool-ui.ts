@@ -14,6 +14,7 @@ const CHAT_TOOL_DENIAL_REASON = "Denied in chat UI."
 type ChatToolPart = DynamicToolUIPart | ToolUIPart
 
 export interface AssistantToolApprovalResponseOptions {
+  denialReason?: string
   rememberCommand?: boolean
 }
 
@@ -21,6 +22,7 @@ interface RespondToAssistantToolApprovalInput {
   addToolApprovalResponse: ChatAddToolApproveResponseFunction
   approved: boolean
   buildChatRequestOptions: (mentions: ChatMention[]) => ChatRequestOptions
+  denialReason?: string
   latestUserMentions: ChatMention[]
   onRememberCommand?: () => void
   part: ChatToolPart
@@ -45,6 +47,7 @@ export const respondToAssistantToolApproval = ({
   addToolApprovalResponse,
   approved,
   buildChatRequestOptions,
+  denialReason = CHAT_TOOL_DENIAL_REASON,
   latestUserMentions,
   onRememberCommand,
   part
@@ -61,7 +64,7 @@ export const respondToAssistantToolApproval = ({
     approved,
     id: part.approval.id,
     options: buildChatRequestOptions(latestUserMentions),
-    reason: approved ? undefined : CHAT_TOOL_DENIAL_REASON
+    reason: approved ? undefined : denialReason
   })
 
   return true

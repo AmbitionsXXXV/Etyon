@@ -1012,6 +1012,7 @@ const agentsRespondToApproval = rpc
       approved: input.approved,
       approvalId: input.approvalId,
       db: context.db,
+      denialReason: input.denialReason,
       rememberCommand: input.rememberCommand ?? false
     })
 

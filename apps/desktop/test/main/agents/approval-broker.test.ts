@@ -39,6 +39,18 @@ describe("approval broker", () => {
     expect(await pending).toEqual({ approved: false, reason: "responded" })
   })
 
+  it("passes on why the user denied", async () => {
+    const approvalId = uniqueId()
+    const pending = registerApproval({ approvalId })
+
+    resolveApproval(approvalId, false, "改用 pnpm")
+    expect(await pending).toEqual({
+      approved: false,
+      denialReason: "改用 pnpm",
+      reason: "responded"
+    })
+  })
+
   it("resolves as aborted when the abort signal fires", async () => {
     const approvalId = uniqueId()
     const controller = new AbortController()

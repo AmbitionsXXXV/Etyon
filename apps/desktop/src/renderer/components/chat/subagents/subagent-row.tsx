@@ -12,6 +12,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { memo, useMemo, useState } from "react"
 import type { ReactNode } from "react"
 
+import { ToolDenialActions } from "@/renderer/components/chat/tool-denial-actions"
 import {
   useWorkElapsedMs,
   WORK_DISCLOSURE_TRIGGER_CLASS_NAME,
@@ -36,6 +37,7 @@ import type {
   SubagentRowBody,
   SubagentRowViewModel
 } from "@/renderer/lib/chat/subagent-view-model"
+import type { AssistantToolApprovalResponseOptions } from "@/renderer/lib/chat/tool-ui"
 import { orpc } from "@/renderer/lib/rpc"
 import { formatElapsedDuration } from "@/renderer/lib/utils"
 import { deriveCommandApprovalPattern } from "@/shared/agents/command-allowlist"
@@ -102,11 +104,15 @@ const SubagentApprovalCard = ({
   })
   const isDisabled = submitted || mutation.isPending
 
-  const respond = (approved: boolean, rememberCommand?: boolean): void => {
+  const respond = (
+    approved: boolean,
+    { denialReason, rememberCommand }: AssistantToolApprovalResponseOptions = {}
+  ): void => {
     setSubmitted(true)
     mutation.mutate({
       approvalId: approval.approvalId,
       approved,
+      ...(denialReason ? { denialReason } : {}),
       ...(rememberCommand ? { rememberCommand } : {})
     })
   }
@@ -154,7 +160,7 @@ const SubagentApprovalCard = ({
             <Tooltip.Trigger>
               <Button
                 isDisabled={isDisabled}
-                onPress={() => respond(true, true)}
+                onPress={() => respond(true, { rememberCommand: true })}
                 size="sm"
                 type="button"
                 variant="secondary"
@@ -172,16 +178,10 @@ const SubagentApprovalCard = ({
             </Tooltip.Content>
           </Tooltip>
         ) : null}
-        <Button
+        <ToolDenialActions
           isDisabled={isDisabled}
-          onPress={() => respond(false)}
-          size="sm"
-          type="button"
-          variant="danger-soft"
-        >
-          <HugeiconsIcon icon={Cancel01Icon} size={13} />
-          {t("chat.toolTrace.deny")}
-        </Button>
+          onDeny={(denialReason) => respond(false, { denialReason })}
+        />
       </div>
     </div>
   )

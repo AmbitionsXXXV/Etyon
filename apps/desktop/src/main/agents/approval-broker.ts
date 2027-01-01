@@ -19,6 +19,8 @@ export type ApprovalReason = "aborted" | "expired" | "responded"
 
 export interface ApprovalResolution {
   approved: boolean
+  /** What the user wrote when denying, for the child to act on. */
+  denialReason?: string
   reason: ApprovalReason
 }
 
@@ -104,7 +106,8 @@ export const registerApproval = ({
  */
 export const resolveApproval = (
   approvalId: string,
-  approved: boolean
+  approved: boolean,
+  denialReason?: string
 ): boolean => {
   const pending = pendingApprovals.get(approvalId)
 
@@ -112,7 +115,11 @@ export const resolveApproval = (
     return false
   }
 
-  pending.settle({ approved, reason: "responded" })
+  pending.settle({
+    approved,
+    ...(denialReason ? { denialReason } : {}),
+    reason: "responded"
+  })
 
   return true
 }

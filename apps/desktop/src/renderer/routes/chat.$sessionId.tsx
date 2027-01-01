@@ -122,6 +122,7 @@ import type {
   ProjectPanelRevealView
 } from "@/renderer/lib/chat/project-panel-navigation"
 import {
+  editQueuedMessageText,
   filterPromptSkillMentionItems,
   filterPromptTemplateItems,
   getMentionDisplayName,
@@ -135,6 +136,13 @@ import type {
   PromptSkillMentionItem,
   QueuedPromptMessage
 } from "@/renderer/lib/chat/prompt-input"
+import {
+  advanceQueueDrain,
+  getQueuedMessages,
+  updateQueuedMessages,
+  useQueuedMessages
+} from "@/renderer/lib/chat/queued-message-store"
+import type { QueueDrainState } from "@/renderer/lib/chat/queued-message-store"
 import {
   consumeScreenAwarenessCapture,
   usePendingScreenAwarenessCaptures
@@ -1792,13 +1800,11 @@ const ChatRuntime = ({
     videoModelValue
   } = useComposerVideoSkill({ modelGroups, selectedModelValue })
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
-  const [queuedMessages, setQueuedMessages] = useState<QueuedPromptMessage[]>(
-    []
-  )
+  const queuedMessages = useQueuedMessages(selectedSession.id)
+  const [isQueueEditing, setIsQueueEditing] = useState(false)
   const pendingScreenAwarenessCaptures = usePendingScreenAwarenessCaptures(
     selectedSession.id
   )
-  const queuedMessagesRef = useRef(queuedMessages)
   const queryClient = useQueryClient()
   const stagedScreenCaptureAttachments = useMemo<ComposerAttachment[]>(
     () =>
@@ -1959,11 +1965,10 @@ const ChatRuntime = ({
   }, [agentsEnabled, selectedSession.id])
 
   // Adopt the configured default when settings resolve after mount, and drop
-  // any per-session escalation (e.g. bypass), queued follow-ups, and message
-  // edits when switching sessions.
+  // any per-session escalation (e.g. bypass) and message edits when switching
+  // sessions.
   useEffect(() => {
     setPermissionMode(defaultPermissionMode)
-    setQueuedMessages([])
     setEditingMessageId(null)
     setEditingMessageText("")
   }, [defaultPermissionMode, selectedSession.id])
@@ -2241,6 +2246,10 @@ const ChatRuntime = ({
     () => hasPendingToolApproval(latestMessage),
     [latestMessage]
   )
+  const isTurnUnfinished = useMemo(
+    () => isRequestPending || isAwaitingToolApproval,
+    [isAwaitingToolApproval, isRequestPending]
+  )
   // Read the latest awaiting-approval flag from the settle effect without adding
   // it to the effect deps: keying the effect on `status` alone keeps the clear
   // race-free (an approval answer flips status ready→submitted, so the effect
@@ -2353,6 +2362,7 @@ const ChatRuntime = ({
         addToolApprovalResponse,
         approved,
         buildChatRequestOptions,
+        denialReason: options?.denialReason,
         latestUserMentions,
         onRememberCommand:
           approved && options?.rememberCommand
@@ -2424,6 +2434,13 @@ const ChatRuntime = ({
     sendMessage
   ])
 
+  const queueDrainRef = useRef<QueueDrainState>({
+    isHeld: false,
+    isOwed: false,
+    isReady: isQueueDrainReady,
+    sessionId: selectedSession.id
+  })
+
   const sendPromptMessage = useCallback(
     ({
       files = [],
@@ -2441,6 +2458,7 @@ const ChatRuntime = ({
       // submit, which never reaches here.
       setPlanTodoRunId(undefined)
       clearTodos()
+      queueDrainRef.current.isHeld = false
 
       const metadata = mentions.length > 0 ? { mentions } : undefined
       const options = buildChatRequestOptions(mentions)
@@ -2475,8 +2493,8 @@ const ChatRuntime = ({
       // While a run is in flight — or parked on a pending tool approval, which
       // reports status "ready" — hold the message (with any attachments) in the
       // queue instead of sending; it drains once the turn fully settles.
-      if (isRequestPending || isAwaitingToolApproval) {
-        setQueuedMessages((currentMessages) => [
+      if (isTurnUnfinished) {
+        updateQueuedMessages(selectedSession.id, (currentMessages) => [
           ...currentMessages,
           {
             files: files.length > 0 ? files : undefined,
@@ -2493,48 +2511,69 @@ const ChatRuntime = ({
 
       return Promise.resolve()
     },
-    [isAwaitingToolApproval, isRequestPending, sendPromptMessage]
+    [isTurnUnfinished, selectedSession.id, sendPromptMessage]
   )
 
   const handleQueuedMessagesReorder = useCallback(
     (nextMessages: QueuedPromptMessage[]) => {
-      setQueuedMessages(nextMessages)
+      updateQueuedMessages(selectedSession.id, () => nextMessages)
     },
-    []
+    [selectedSession.id]
   )
 
-  const handleRemoveQueuedMessage = useCallback((id: string) => {
-    setQueuedMessages((currentMessages) =>
-      currentMessages.filter((message) => message.id !== id)
-    )
-  }, [])
+  const handleRemoveQueuedMessage = useCallback(
+    (id: string) => {
+      updateQueuedMessages(selectedSession.id, (currentMessages) =>
+        currentMessages.filter((message) => message.id !== id)
+      )
+    },
+    [selectedSession.id]
+  )
 
-  // Keep a ref of the queue so the drain effect can read the latest items
-  // without re-running on every queue mutation.
+  const handleEditQueuedMessage = useCallback(
+    (id: string, text: string) => {
+      updateQueuedMessages(selectedSession.id, (currentMessages) =>
+        currentMessages.map((message) =>
+          message.id === id ? editQueuedMessageText(message, text) : message
+        )
+      )
+    },
+    [selectedSession.id]
+  )
+
+  const handleSendQueuedMessage = useCallback(
+    (id: string) => {
+      const message = getQueuedMessages(selectedSession.id).find(
+        (queuedMessage) => queuedMessage.id === id
+      )
+
+      if (message) {
+        handleRemoveQueuedMessage(id)
+        sendPromptMessage(message)
+      }
+    },
+    [handleRemoveQueuedMessage, selectedSession.id, sendPromptMessage]
+  )
+
   useEffect(() => {
-    queuedMessagesRef.current = queuedMessages
-  }, [queuedMessages])
+    const { shouldSend, state } = advanceQueueDrain(queueDrainRef.current, {
+      isEditing: isQueueEditing,
+      isReady: isQueueDrainReady,
+      sessionId: selectedSession.id
+    })
+    queueDrainRef.current = state
 
-  const wasQueueDrainReadyRef = useRef(isQueueDrainReady)
-  useEffect(() => {
-    const wasReady = wasQueueDrainReadyRef.current
-    wasQueueDrainReadyRef.current = isQueueDrainReady
+    const [nextMessage] = getQueuedMessages(selectedSession.id)
 
-    // Drain on the rising edge into the settled state, one message per turn, so
-    // each queued follow-up runs as its own request.
-    if (wasReady || !isQueueDrainReady) {
-      return
+    if (shouldSend && nextMessage) {
+      handleSendQueuedMessage(nextMessage.id)
     }
-
-    const [nextMessage, ...remainingMessages] = queuedMessagesRef.current
-
-    if (!nextMessage) {
-      return
-    }
-
-    setQueuedMessages(remainingMessages)
-    sendPromptMessage(nextMessage)
-  }, [isQueueDrainReady, sendPromptMessage])
+  }, [
+    handleSendQueuedMessage,
+    isQueueDrainReady,
+    isQueueEditing,
+    selectedSession.id
+  ])
 
   const getMessageRegenerateMentions = useCallback(
     (messageId?: string): ChatMention[] => {
@@ -2591,11 +2630,12 @@ const ChatRuntime = ({
   }, [])
 
   const handleStop = useCallback(() => {
-    // Stopping halts the turn and discards queued follow-ups so they don't
-    // auto-send after the interrupt. A stopped turn never resumes, so release the
-    // live todo run here too — the parts may still carry an approval-requested
-    // entry, so this cannot wait on the no-pending-approval condition.
-    setQueuedMessages([])
+    // Stopping halts the turn and holds queued follow-ups: they stay in the
+    // queue but don't auto-send after the interrupt. A stopped turn never
+    // resumes, so release the live todo run here too — the parts may still carry
+    // an approval-requested entry, so this cannot wait on the
+    // no-pending-approval condition.
+    queueDrainRef.current.isHeld = true
     setPlanTodoRunId(undefined)
     clearTodos()
     void stop()
@@ -2996,6 +3036,13 @@ const ChatRuntime = ({
               queueEditLabel={t("chat.composer.queueEdit")}
               queueRemoveLabel={t("chat.composer.queueRemove")}
               queueReorderLabel={t("chat.composer.queueReorder")}
+              queueSendLabel={t("chat.composer.queueSend")}
+              draftKey={selectedSession.id}
+              onEditQueuedMessage={handleEditQueuedMessage}
+              onQueueEditingChange={setIsQueueEditing}
+              onSendQueuedMessage={
+                isTurnUnfinished ? undefined : handleSendQueuedMessage
+              }
               status={status}
               stagedAttachments={stagedScreenCaptureAttachments}
               onStagedAttachmentRemoved={dismissStagedCapture}
@@ -3173,6 +3220,7 @@ const ChatPendingState = ({
                 "chat.mentions.commandWorkflowLabel"
               )}
               disabled
+              draftKey={selectedSession.id}
               footer={
                 <ModelSelector
                   disabled
