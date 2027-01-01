@@ -243,6 +243,21 @@ components:
 
 # Untitled
 
+## Design Rules
+
+Follow these from the first mockup onward, then in code and review.
+
+- No colored left borders — 不要彩色左边框
+- Delete extra text — 删除多余文字
+- Never nest modals — 不要嵌套弹窗
+- Write plain copy — 文字简洁直白
+- Critique it, then delete more
+- Badges are for exceptions — Badge 少用
+- No layout shift — 避免布局跳动
+- Make the full row clickable — 整行可点击
+- Study real apps — 研究真实 app
+- Use one skeleton — 只用一种骨架屏
+
 ## Colors
 
 Use semantic HeroUI tokens and Tailwind utilities in product code. The raw values below are resolved color values for each mode; component code should still use the same token name and let CSS resolve light or dark mode.
@@ -439,7 +454,7 @@ Motion is restrained, fast, and one-directional. It exists to explain what chang
 - Do create hierarchy with surface levels, spacing, typography, and content order before adding more borders or decoration.
 - Do use accent for primary emphasis and success, warning, and danger only for their semantic meanings.
 - Do keep typography concise and scannable with short Title Case headings, muted secondary text, and tabular numbers for metrics.
-- Do keep descriptions and supporting text short; aim for two or three lines so content stays easy to scan.
+- Do delete descriptions and supporting text that repeat what the title or layout already shows; keep what is left to one short line.
 - Do visually align large numbers, prices, temperatures, and metrics with their supporting labels using tight line-height and optical adjustment.
 - Do use elevation deliberately with tokenized surface and overlay shadows; avoid stacking extra custom shadows on elevated components.
 - Do align nested surfaces, images, and custom containers to the same radius scale as the theme.
