@@ -151,18 +151,16 @@ const SubagentApprovalCard = ({
         </Button>
         {approval.canRemember ? (
           <Tooltip>
-            <Tooltip.Trigger>
-              <Button
-                isDisabled={isDisabled}
-                onPress={() => respond(true, true)}
-                size="sm"
-                type="button"
-                variant="secondary"
-              >
-                <HugeiconsIcon icon={BrainIcon} size={13} />
-                {t("chat.toolTrace.approveAndRemember")}
-              </Button>
-            </Tooltip.Trigger>
+            <Button
+              isDisabled={isDisabled}
+              onPress={() => respond(true, true)}
+              size="sm"
+              type="button"
+              variant="secondary"
+            >
+              <HugeiconsIcon icon={BrainIcon} size={13} />
+              {t("chat.toolTrace.approveAndRemember")}
+            </Button>
             <Tooltip.Content placement="top">
               {t("chat.toolTrace.rememberPatternHint", {
                 pattern:

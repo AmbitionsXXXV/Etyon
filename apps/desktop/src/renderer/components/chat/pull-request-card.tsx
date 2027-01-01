@@ -440,10 +440,13 @@ const CheckChips = ({ card }: { card: PullRequestCard }) => (
 
       return (
         <Tooltip closeDelay={0} delay={150} key={check.name}>
-          <Tooltip.Trigger>
-            <button className="rounded-full" type="button">
-              {chip}
-            </button>
+          <Tooltip.Trigger<"button">
+            className="rounded-full"
+            render={(triggerProps) => (
+              <button {...triggerProps} type="button" />
+            )}
+          >
+            {chip}
           </Tooltip.Trigger>
           <Tooltip.Content placement="top">{check.detail}</Tooltip.Content>
         </Tooltip>
@@ -490,13 +493,13 @@ const PullRequestFooter = ({
             strokeWidth={2}
           />
           <Tooltip closeDelay={100} delay={100}>
-            <Tooltip.Trigger>
-              <button
-                className="text-amber-700 underline decoration-amber-400/70 decoration-dotted underline-offset-4 dark:text-amber-400"
-                type="button"
-              >
-                {t("chat.pullRequest.statusConflicts", { count: total })}
-              </button>
+            <Tooltip.Trigger<"button">
+              className="text-amber-700 underline decoration-amber-400/70 decoration-dotted underline-offset-4 dark:text-amber-400"
+              render={(triggerProps) => (
+                <button {...triggerProps} type="button" />
+              )}
+            >
+              {t("chat.pullRequest.statusConflicts", { count: total })}
             </Tooltip.Trigger>
             <Tooltip.Content
               className="max-w-none rounded-xl border border-border/70 bg-popover p-0 text-popover-foreground shadow-lg"

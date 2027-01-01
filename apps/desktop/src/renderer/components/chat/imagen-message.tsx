@@ -73,18 +73,16 @@ const LightboxActionButton = ({
   onPress: () => void
 }) => (
   <Tooltip>
-    <Tooltip.Trigger>
-      <button
-        aria-label={label}
-        className={cn(
-          "flex size-8 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-white/60",
-          className
-        )}
-        onClick={onPress}
-        type="button"
-      >
-        <HugeiconsIcon icon={icon} size={16} strokeWidth={2} />
-      </button>
+    <Tooltip.Trigger<"button">
+      aria-label={label}
+      className={cn(
+        "flex size-8 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-white/60",
+        className
+      )}
+      onClick={onPress}
+      render={(triggerProps) => <button {...triggerProps} type="button" />}
+    >
+      <HugeiconsIcon icon={icon} size={16} strokeWidth={2} />
     </Tooltip.Trigger>
     <Tooltip.Content placement="top">{label}</Tooltip.Content>
   </Tooltip>
@@ -312,15 +310,15 @@ export const ImagenLightbox = ({
           onPress={() => handleZoom("out")}
         />
         <Tooltip>
-          <Tooltip.Trigger>
-            <button
-              aria-label={t("zoomReset")}
-              className="min-w-12 rounded-full px-1 py-1.5 text-center font-mono text-[11px] text-white/75 tabular-nums transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-white/60"
-              onClick={resetView}
-              type="button"
-            >
-              {Math.round(zoom * 100)}%
-            </button>
+          <Tooltip.Trigger<"button">
+            aria-label={t("zoomReset")}
+            className="min-w-12 rounded-full px-1 py-1.5 text-center font-mono text-[11px] text-white/75 tabular-nums transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-white/60"
+            onClick={resetView}
+            render={(triggerProps) => (
+              <button {...triggerProps} type="button" />
+            )}
+          >
+            {Math.round(zoom * 100)}%
           </Tooltip.Trigger>
           <Tooltip.Content placement="top">{t("zoomReset")}</Tooltip.Content>
         </Tooltip>

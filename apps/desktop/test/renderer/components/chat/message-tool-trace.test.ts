@@ -312,6 +312,9 @@ describe("StructuredToolTraceCard", () => {
     )
 
     try {
+      // The button is the tooltip trigger itself: no extra tab stop around it.
+      expect(container.querySelector('[role="button"] button')).toBeNull()
+
       act(() => {
         findButtonByText(container, "Approve and remember").click()
       })

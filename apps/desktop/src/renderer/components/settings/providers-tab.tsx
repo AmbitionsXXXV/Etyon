@@ -345,7 +345,7 @@ const ProviderModelItem = ({
           <div className="flex items-center gap-1.5 pt-1 text-muted-foreground">
             {badges.map((badge) => (
               <Tooltip key={badge.kind}>
-                <Tooltip.Trigger>
+                <Tooltip.Trigger aria-label={t(badge.labelKey)}>
                   <HugeiconsIcon
                     icon={CAPABILITY_ICONS[badge.kind]}
                     size={CAPABILITY_ICON_SIZE}

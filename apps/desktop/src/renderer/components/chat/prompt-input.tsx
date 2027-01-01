@@ -871,91 +871,88 @@ const PromptInputContextUsage = ({
 
   return (
     <Tooltip delay={300}>
-      <Tooltip.Trigger className="inline-flex">
-        <Popover>
-          <Popover.Trigger
+      <Popover>
+        <Popover.Trigger
+          aria-label={ariaLabel}
+          className="flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground tabular-nums transition-colors hover:bg-default hover:text-foreground"
+        >
+          <ProgressCircle
             aria-label={ariaLabel}
-            className="flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground tabular-nums transition-colors hover:bg-default hover:text-foreground"
+            color={tone}
+            size="sm"
+            value={clampedPercent}
           >
-            <ProgressCircle
-              aria-label={ariaLabel}
-              color={tone}
-              size="sm"
-              value={clampedPercent}
-            >
-              <ProgressCircle.Track>
-                <ProgressCircle.TrackCircle style={CONTEXT_USAGE_TRACK_STYLE} />
-                <ProgressCircle.FillCircle />
-              </ProgressCircle.Track>
-            </ProgressCircle>
-            <span>{clampedPercent}%</span>
-          </Popover.Trigger>
-          <Popover.Content className="w-80" placement="top end">
-            <Popover.Dialog>
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-sm font-semibold text-foreground">
-                  {title}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {summaryLabel}
-                </span>
-              </div>
+            <ProgressCircle.Track>
+              <ProgressCircle.TrackCircle style={CONTEXT_USAGE_TRACK_STYLE} />
+              <ProgressCircle.FillCircle />
+            </ProgressCircle.Track>
+          </ProgressCircle>
+          <span>{clampedPercent}%</span>
+        </Popover.Trigger>
+        <Popover.Content className="w-80" placement="top end">
+          <Popover.Dialog>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm font-semibold text-foreground">
+                {title}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {summaryLabel}
+              </span>
+            </div>
 
-              {usedSegments.length > 0 ? (
-                <div className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted-foreground/20">
-                  {usedSegments.map((segment) => (
+            {usedSegments.length > 0 ? (
+              <div className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted-foreground/20">
+                {usedSegments.map((segment) => (
+                  <span
+                    className="h-full"
+                    key={segment.key}
+                    style={{
+                      backgroundColor: CONTEXT_USAGE_SEGMENT_COLOR[segment.key],
+                      width: `${segment.percent}%`
+                    }}
+                  />
+                ))}
+              </div>
+            ) : null}
+
+            {usedSegments.length > 0 ? (
+              <ul className="mt-3 flex flex-col">
+                {usedSegments.map((segment) => (
+                  <li
+                    className="flex items-center gap-2 border-t border-border/60 py-1.5 text-xs first:border-t-0"
+                    key={segment.key}
+                  >
                     <span
-                      className="h-full"
-                      key={segment.key}
+                      className="size-2 shrink-0 rounded-[3px]"
                       style={{
                         backgroundColor:
-                          CONTEXT_USAGE_SEGMENT_COLOR[segment.key],
-                        width: `${segment.percent}%`
+                          CONTEXT_USAGE_SEGMENT_COLOR[segment.key]
                       }}
                     />
-                  ))}
-                </div>
-              ) : null}
-
-              {usedSegments.length > 0 ? (
-                <ul className="mt-3 flex flex-col">
-                  {usedSegments.map((segment) => (
-                    <li
-                      className="flex items-center gap-2 border-t border-border/60 py-1.5 text-xs first:border-t-0"
-                      key={segment.key}
-                    >
-                      <span
-                        className="size-2 shrink-0 rounded-[3px]"
-                        style={{
-                          backgroundColor:
-                            CONTEXT_USAGE_SEGMENT_COLOR[segment.key]
-                        }}
-                      />
-                      <span className="text-foreground">{segment.label}</span>
-                      <span className="ml-auto text-muted-foreground tabular-nums">
-                        {segment.valueLabel}
-                      </span>
-                    </li>
-                  ))}
-                  <li className="flex items-center gap-2 border-t border-border/60 py-1.5 text-xs">
-                    <span className="size-2 shrink-0 rounded-[3px] bg-muted-foreground/25" />
-                    <span className="text-muted-foreground">
-                      {remainingLabel}
+                    <span className="text-foreground">{segment.label}</span>
+                    <span className="ml-auto text-muted-foreground tabular-nums">
+                      {segment.valueLabel}
                     </span>
                   </li>
-                </ul>
-              ) : null}
+                ))}
+                <li className="flex items-center gap-2 border-t border-border/60 py-1.5 text-xs">
+                  <span className="size-2 shrink-0 rounded-[3px] bg-muted-foreground/25" />
+                  <span className="text-muted-foreground">
+                    {remainingLabel}
+                  </span>
+                </li>
+              </ul>
+            ) : null}
 
-              {hasFootnote ? (
-                <div className="mt-3 flex flex-col gap-0.5 border-t border-border/60 pt-2 text-[0.6875rem] text-muted-foreground">
-                  {thresholdFootnote ? <span>{thresholdFootnote}</span> : null}
-                  {windowFootnote ? <span>{windowFootnote}</span> : null}
-                </div>
-              ) : null}
-            </Popover.Dialog>
-          </Popover.Content>
-        </Popover>
-      </Tooltip.Trigger>
+            {hasFootnote ? (
+              <div className="mt-3 flex flex-col gap-0.5 border-t border-border/60 pt-2 text-[0.6875rem] text-muted-foreground">
+                {thresholdFootnote ? <span>{thresholdFootnote}</span> : null}
+                {windowFootnote ? <span>{windowFootnote}</span> : null}
+              </div>
+            ) : null}
+          </Popover.Dialog>
+        </Popover.Content>
+      </Popover>
       <Tooltip.Content>{hintLabel}</Tooltip.Content>
     </Tooltip>
   )

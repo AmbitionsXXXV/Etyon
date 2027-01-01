@@ -178,6 +178,8 @@ describe("SubagentRowView", () => {
         throw new Error("Expected the child approval action.")
       }
       expect(buttons).toHaveLength(3)
+      // The button is the tooltip trigger itself: no extra tab stop around it.
+      expect(container.querySelector('[role="button"] button')).toBeNull()
 
       await act(async () => {
         remember.click()

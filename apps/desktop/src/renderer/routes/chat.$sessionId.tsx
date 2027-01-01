@@ -14,6 +14,7 @@ import type {
   PromptTemplate,
   StreamdownAnimation
 } from "@etyon/rpc"
+import { useSidebar } from "@etyon/ui/components/sidebar"
 import { cn } from "@etyon/ui/lib/utils"
 import { ChatMessage } from "@heroui-pro/react"
 import { Resizable } from "@heroui-pro/react/resizable"
@@ -616,6 +617,12 @@ const ProjectContextTrigger = ({
   )
 }
 
+// Keeps the title clear of the sidebar, search and new chat buttons that float
+// over the top left corner while the sidebar is collapsed (see `InsetHeader`).
+// A margin, not padding: the header is a window drag region and must not cover
+// those buttons.
+const COLLAPSED_SIDEBAR_ACTIONS_CLEARANCE = "ml-[196px]"
+
 const ChatSessionHeader = ({
   isProjectContextOpen,
   onOpenWorktreeSurface,
@@ -628,26 +635,35 @@ const ChatSessionHeader = ({
   onToggleProjectContext: () => void
   selectedSession: ChatSessionSummary
   sessionTitle: string
-}) => (
-  <div className="title-bar-drag flex shrink-0 items-center justify-between gap-4">
-    <div className="min-w-0 space-y-2">
-      <h1 className="truncate text-2xl font-semibold">{sessionTitle}</h1>
-    </div>
-    <div className="title-bar-no-drag flex shrink-0 items-center gap-2">
-      {onOpenWorktreeSurface ? (
-        <WorktreeRuntimeChip
-          onOpenSurface={onOpenWorktreeSurface}
-          sessionId={selectedSession.id}
+}) => {
+  const { state } = useSidebar()
+
+  return (
+    <div
+      className={cn(
+        "title-bar-drag flex shrink-0 items-center justify-between gap-4 transition-[margin] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)]",
+        state === "collapsed" && COLLAPSED_SIDEBAR_ACTIONS_CLEARANCE
+      )}
+    >
+      <div className="min-w-0 space-y-2">
+        <h1 className="truncate text-2xl font-semibold">{sessionTitle}</h1>
+      </div>
+      <div className="title-bar-no-drag flex shrink-0 items-center gap-2">
+        {onOpenWorktreeSurface ? (
+          <WorktreeRuntimeChip
+            onOpenSurface={onOpenWorktreeSurface}
+            sessionId={selectedSession.id}
+          />
+        ) : null}
+        <ProjectContextTrigger
+          gitStatus={selectedSession.gitStatus}
+          isOpen={isProjectContextOpen}
+          onToggle={onToggleProjectContext}
         />
-      ) : null}
-      <ProjectContextTrigger
-        gitStatus={selectedSession.gitStatus}
-        isOpen={isProjectContextOpen}
-        onToggle={onToggleProjectContext}
-      />
+      </div>
     </div>
-  </div>
-)
+  )
+}
 
 // Carries its own horizontal centering: motion owns `transform` on this node,
 // so the usual `-translate-x-1/2` cannot be left to Tailwind.
