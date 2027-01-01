@@ -1,5 +1,4 @@
 import { useChat } from "@ai-sdk/react"
-import type { UIMessage } from "@ai-sdk/react"
 import { useI18n } from "@etyon/i18n/react"
 import type {
   AppSettings,
@@ -71,7 +70,10 @@ import {
 } from "@/renderer/lib/chat/assistant-message-timeline"
 import { getImageFileParts } from "@/renderer/lib/chat/attachments"
 import type { ComposerAttachment } from "@/renderer/lib/chat/attachments"
-import { shouldSendChatAutomatically } from "@/renderer/lib/chat/auto-send"
+import {
+  hasPendingToolApproval,
+  shouldSendChatAutomatically
+} from "@/renderer/lib/chat/auto-send"
 import { respondToAssistantInputTool } from "@/renderer/lib/chat/input-tools-ui"
 import {
   ASSISTANT_LIVE_STATUS_LABEL_KEY,
@@ -89,8 +91,6 @@ import {
   formatWorkTime,
   parseChatMessageMetadata
 } from "@/renderer/lib/chat/message-metadata"
-import type { ChatMessageMetadata } from "@/renderer/lib/chat/message-metadata"
-import { shouldSyncPersistedMessagesAfterFinish } from "@/renderer/lib/chat/message-persistence"
 import { getToolInputCommand } from "@/renderer/lib/chat/message-tool-trace"
 import type { ChatModelGroup } from "@/renderer/lib/chat/model-options"
 import {
@@ -149,6 +149,15 @@ import {
 } from "@/renderer/lib/chat/screen-awareness-capture-store"
 import { getScreenAwarenessErrorKey } from "@/renderer/lib/chat/screen-awareness-copy"
 import {
+  getSessionChat,
+  openSessionChat,
+  releaseTodoRun,
+  sendPrompt,
+  setSessionChatHandlers,
+  useChatTurn
+} from "@/renderer/lib/chat/session-chat-store"
+import type { ChatUiMessage } from "@/renderer/lib/chat/session-chat-store"
+import {
   buildChatSessionTurns,
   shouldShowSessionTurnIndicator
 } from "@/renderer/lib/chat/session-turn-indicator"
@@ -169,14 +178,6 @@ import type {
   SidePanelTabsState
 } from "@/renderer/lib/chat/side-panel-tabs"
 import { getChatStreamdownAnimation } from "@/renderer/lib/chat/streamdown-settings"
-import {
-  applySubagentApproval,
-  applySubagentChunk,
-  clearSubagents,
-  setSubagentEnd,
-  setSubagentStart
-} from "@/renderer/lib/chat/subagent-stream-store"
-import { clearTodos, setTodos } from "@/renderer/lib/chat/todo-store"
 import type { AssistantToolApprovalResponseOptions } from "@/renderer/lib/chat/tool-ui"
 import {
   respondToAssistantToolApproval,
@@ -186,10 +187,6 @@ import {
   takeVideoEditRequest,
   usePendingVideoEdit
 } from "@/renderer/lib/chat/video-edit-request"
-import {
-  clearWorkflowProgress,
-  setWorkflowProgress
-} from "@/renderer/lib/chat/workflow-progress-store"
 import {
   MOTION_DURATION,
   MOTION_EASE,
@@ -207,7 +204,6 @@ import {
   sortChatSessionsByUpdatedAt
 } from "@/renderer/lib/sidebar/chat-sessions"
 import { deriveCommandApprovalPattern } from "@/shared/agents/command-allowlist"
-import { isInputRequiredToolPartType } from "@/shared/agents/input-tools"
 import { getNextPermissionMode } from "@/shared/agents/permission-mode"
 import type { AgentPermissionMode } from "@/shared/agents/permission-mode"
 import {
@@ -221,19 +217,7 @@ import {
   getChatContextUsageSegments
 } from "@/shared/chat/context-usage"
 import type { ChatContextUsageSegment } from "@/shared/chat/context-usage"
-import {
-  isChatRequestPhaseDataPart,
-  isChatSubagentApprovalDataPart,
-  isChatSubagentChunkDataPart,
-  isChatSubagentEndDataPart,
-  isChatSubagentStartDataPart,
-  isChatTodoDataPart,
-  isChatWorkflowProgressDataPart
-} from "@/shared/chat/stream-data"
-import type {
-  ChatRequestPhase,
-  ChatStreamDataTypes
-} from "@/shared/chat/stream-data"
+import type { ChatRequestPhase } from "@/shared/chat/stream-data"
 import { isImageInputModel } from "@/shared/providers/image-input"
 import { isImageOutputModel } from "@/shared/providers/image-output"
 import { DEFAULT_MODEL_EFFORT } from "@/shared/providers/model-effort"
@@ -292,7 +276,6 @@ interface MentionQueryState {
   trigger: PromptMentionTrigger
 }
 
-type ChatUiMessage = UIMessage<ChatMessageMetadata, ChatStreamDataTypes>
 type ReasoningChatPart = Extract<
   ChatUiMessage["parts"][number],
   { type: "reasoning" }
@@ -470,36 +453,6 @@ const getMessageToolParts = (message: ChatUiMessage): ChatToolPart[] =>
   message.parts.filter((part): part is ChatToolPart =>
     isToolUIPart(part as never)
   )
-
-// A run that ends awaiting tool approval — or suspended on an unanswered
-// ask_user / propose_plan tool — reaches "ready" mid-turn; typed follow-ups must
-// queue (not send) until the user responds, or the resume would carry a dangling
-// tool_use the provider rejects. The input-required check mirrors auto-send's
-// trailing-part rule: the suspended call is the message's last part.
-const hasPendingToolApproval = (
-  message: ChatUiMessage | undefined
-): boolean => {
-  if (message?.role !== "assistant") {
-    return false
-  }
-
-  if (
-    getMessageToolParts(message).some(
-      (part) => part.state === "approval-requested"
-    )
-  ) {
-    return true
-  }
-
-  const trailingPart = message.parts.at(-1)
-
-  return (
-    trailingPart !== undefined &&
-    isToolUIPart(trailingPart as never) &&
-    isInputRequiredToolPartType(trailingPart.type) &&
-    (trailingPart as ChatToolPart).state === "input-available"
-  )
-}
 
 const getMessageReasoningParts = (
   message: ChatUiMessage
@@ -1766,10 +1719,6 @@ const ChatRuntime = ({
   const messagesScrollRef = useRef<HTMLDivElement | null>(null)
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null)
   const [editingMessageText, setEditingMessageText] = useState("")
-  const [requestPhase, setRequestPhase] = useState<ChatRequestPhase | null>(
-    null
-  )
-  const [requestStartedAt, setRequestStartedAt] = useState<number | undefined>()
   const [agentMode, setAgentMode] = useState<ChatAgentMode>(() =>
     getChatAgentModeFromAgentsEnabled(agentsEnabled)
   )
@@ -1854,9 +1803,21 @@ const ChatRuntime = ({
       }),
     [selectedSession.id]
   )
-  // Run id of the streaming turn's live todo checklist, so the plan indicator can
-  // read `{done}/{total}` from the todo store; cleared between turns.
-  const [planTodoRunId, setPlanTodoRunId] = useState<string | undefined>()
+  const sessionChat = useMemo(
+    () =>
+      getSessionChat({
+        initialMessages,
+        sessionId: selectedSession.id,
+        transport
+      }),
+    [initialMessages, selectedSession.id, transport]
+  )
+  useEffect(() => openSessionChat(sessionChat), [sessionChat])
+  const {
+    requestPhase,
+    startedAt: requestStartedAt,
+    todoRunId: planTodoRunId
+  } = useChatTurn(sessionChat)
   const {
     addToolApprovalResponse,
     addToolResult,
@@ -1865,71 +1826,11 @@ const ChatRuntime = ({
     messages,
     regenerate,
     sendMessage,
-    setMessages,
     stop,
     status
   } = useChat<ChatUiMessage>({
-    experimental_throttle: 50,
-    id: selectedSession.id,
-    messages: initialMessages,
-    onData: (dataPart) => {
-      if (isChatRequestPhaseDataPart(dataPart)) {
-        setRequestPhase(dataPart.data.phase)
-      } else if (isChatWorkflowProgressDataPart(dataPart)) {
-        setWorkflowProgress(dataPart.id, dataPart.data)
-      } else if (isChatSubagentStartDataPart(dataPart)) {
-        setSubagentStart(dataPart.data)
-      } else if (isChatSubagentChunkDataPart(dataPart)) {
-        applySubagentChunk(dataPart.data.childRunId, dataPart.data.chunk)
-      } else if (isChatSubagentApprovalDataPart(dataPart)) {
-        applySubagentApproval(dataPart.data)
-      } else if (isChatSubagentEndDataPart(dataPart)) {
-        setSubagentEnd(dataPart.data)
-      } else if (isChatTodoDataPart(dataPart)) {
-        setTodos(dataPart.data.runId, dataPart.data.todos)
-        setPlanTodoRunId(dataPart.data.runId)
-      }
-    },
-    onFinish: ({ isError, message }) => {
-      setRequestPhase(null)
-      clearWorkflowProgress()
-      clearSubagents()
-      void queryClient.invalidateQueries({
-        queryKey: orpc.agents.inspectRun.key()
-      })
-      void queryClient.invalidateQueries({
-        queryKey: orpc.agents.listRuns.key()
-      })
-      void queryClient.invalidateQueries({
-        queryKey: orpc.checkpoints.list.key()
-      })
-      // onFinish also fires when a stream segment ends awaiting a tool approval;
-      // keep the live todo checklist (and its plan-queue run) alive across that
-      // pause so the composer strip stays visible until the turn truly ends.
-      if (!hasPendingToolApproval(message)) {
-        clearTodos()
-        setPlanTodoRunId(undefined)
-      }
-      // A finished turn may have flipped the saved plan to `implementing`
-      // (propose_plan → Implement), so refresh the indicator's query.
-      void queryClient.invalidateQueries({
-        queryKey: sessionPlanQueryOptions.queryKey
-      })
-
-      if (shouldSyncPersistedMessagesAfterFinish({ agentMode, isError })) {
-        void (async () => {
-          try {
-            setMessages(await onSyncPersistedMessagesAfterFinish())
-          } catch {
-            // Keep the live messages if persisted repair cannot be loaded.
-          }
-        })()
-      }
-
-      onChatFinish()
-    },
-    sendAutomaticallyWhen: shouldSendChatAutomatically,
-    transport
+    chat: sessionChat.chat,
+    experimental_throttle: 50
   })
 
   const sessionPlanQuery = useQuery(sessionPlanQueryOptions)
@@ -1972,14 +1873,6 @@ const ChatRuntime = ({
     setEditingMessageId(null)
     setEditingMessageText("")
   }, [defaultPermissionMode, selectedSession.id])
-
-  // Switching sessions must drop the previous thread's live todo run: its store
-  // snapshot and plan-queue run id are stale here, and the stream settle that
-  // would normally clear them never fires on a plain session switch.
-  useEffect(() => {
-    setPlanTodoRunId(undefined)
-    clearTodos()
-  }, [selectedSession.id])
 
   // Auto-open the preview panel when a new artifact is published during a
   // turn. The first pass per session marks history as seen so reloading or
@@ -2043,6 +1936,44 @@ const ChatRuntime = ({
       videoModelValue
     ]
   )
+
+  // A turn that outlives this page still has to settle and send its queue, so
+  // hand the chat this session's callbacks. Queued messages sent then use the
+  // default permission mode, which the composer also returns to on a switch.
+  useEffect(() => {
+    setSessionChatHandlers(sessionChat, {
+      buildBackgroundRequestOptions: (mentions) => {
+        const options = buildChatRequestOptions(mentions)
+
+        return {
+          body: { ...options.body, permissionMode: defaultPermissionMode }
+        }
+      },
+      loadPersistedMessages: onSyncPersistedMessagesAfterFinish,
+      onFinish: () => {
+        for (const queryKey of [
+          orpc.agents.inspectRun.key(),
+          orpc.agents.listRuns.key(),
+          orpc.checkpoints.list.key(),
+          // A finished turn may have flipped the saved plan to `implementing`
+          // (propose_plan → Implement), so refresh the indicator's query.
+          sessionPlanQueryOptions.queryKey
+        ]) {
+          void queryClient.invalidateQueries({ queryKey })
+        }
+
+        onChatFinish()
+      }
+    })
+  }, [
+    buildChatRequestOptions,
+    defaultPermissionMode,
+    onChatFinish,
+    onSyncPersistedMessagesAfterFinish,
+    queryClient,
+    sessionChat,
+    sessionPlanQueryOptions.queryKey
+  ])
 
   const sessionTurns = useMemo(
     () => buildChatSessionTurns(messages.map(toChatSessionTurnSourceMessage)),
@@ -2250,13 +2181,6 @@ const ChatRuntime = ({
     () => isRequestPending || isAwaitingToolApproval,
     [isAwaitingToolApproval, isRequestPending]
   )
-  // Read the latest awaiting-approval flag from the settle effect without adding
-  // it to the effect deps: keying the effect on `status` alone keeps the clear
-  // race-free (an approval answer flips status ready→submitted, so the effect
-  // never fires on the intermediate frame where the flag clears but status has
-  // not yet advanced).
-  const isAwaitingToolApprovalRef = useRef(isAwaitingToolApproval)
-  isAwaitingToolApprovalRef.current = isAwaitingToolApproval
   // The turn is fully settled only when nothing else is in flight: not pending,
   // no error, not awaiting an approval, and the SDK is not about to auto-resend
   // a tool result. Queued follow-ups drain on the edge into this state.
@@ -2266,23 +2190,6 @@ const ChatRuntime = ({
     !isAwaitingToolApproval &&
     !shouldSendChatAutomatically({ messages })
 
-  useEffect(() => {
-    if (status === "submitted" || status === "streaming") {
-      setRequestStartedAt((currentValue) => currentValue ?? Date.now())
-      return
-    }
-
-    setRequestPhase(null)
-    setRequestStartedAt(undefined)
-    // Release the live todo run only when the turn is truly over: an error, or a
-    // settle with no pending approval. An approval pause reaches "ready" with the
-    // todos still relevant, so keep them (and the plan-queue run) so the composer
-    // strip stays visible while the user decides.
-    if (status === "error" || !isAwaitingToolApprovalRef.current) {
-      setPlanTodoRunId(undefined)
-      clearTodos()
-    }
-  }, [status])
   const latestUserMentions = useMemo(() => {
     for (const message of messages.toReversed()) {
       if (message.role === "user") {
@@ -2456,28 +2363,15 @@ const ChatRuntime = ({
       // so releasing the prior run's live todos here clears the composer strip
       // exactly when a new turn starts — never on an empty/validation-blocked
       // submit, which never reaches here.
-      setPlanTodoRunId(undefined)
-      clearTodos()
+      releaseTodoRun(sessionChat)
       queueDrainRef.current.isHeld = false
-
-      const metadata = mentions.length > 0 ? { mentions } : undefined
-      const options = buildChatRequestOptions(mentions)
-
-      // `sendMessage`'s shorthand overloads are exclusive: text-only, files+text,
-      // or files-only. Branch so each call matches one overload exactly.
-      if (files.length === 0) {
-        void sendMessage({ metadata, text }, options)
-        return
-      }
-
-      if (text.length > 0) {
-        void sendMessage({ files, metadata, text }, options)
-        return
-      }
-
-      void sendMessage({ files, metadata }, options)
+      sendPrompt(
+        sessionChat.chat,
+        { files, mentions, text },
+        buildChatRequestOptions(mentions)
+      )
     },
-    [buildChatRequestOptions, sendMessage]
+    [buildChatRequestOptions, sessionChat]
   )
 
   const handleSubmit = useCallback(
@@ -2636,10 +2530,9 @@ const ChatRuntime = ({
     // an approval-requested entry, so this cannot wait on the
     // no-pending-approval condition.
     queueDrainRef.current.isHeld = true
-    setPlanTodoRunId(undefined)
-    clearTodos()
+    releaseTodoRun(sessionChat)
     void stop()
-  }, [stop])
+  }, [sessionChat, stop])
 
   const handleSubmitEditedMessage = useCallback(
     (message: ChatUiMessage) => {

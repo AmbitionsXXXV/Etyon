@@ -26,13 +26,23 @@ export const setTodos = (runId: string, todos: ChatTodoItem[]): void => {
   emit()
 }
 
-/** Drops all live todos, e.g. once a turn finishes and its snapshot goes stale. */
-export const clearTodos = (): void => {
-  if (todosByRunId.size === 0) {
+/**
+ * Drops a run's live todos once its turn finishes and the snapshot goes stale,
+ * or every run's when no id is given.
+ */
+export const clearTodos = (runId?: string): void => {
+  if (
+    runId === undefined ? todosByRunId.size === 0 : !todosByRunId.has(runId)
+  ) {
     return
   }
 
-  todosByRunId.clear()
+  if (runId === undefined) {
+    todosByRunId.clear()
+  } else {
+    todosByRunId.delete(runId)
+  }
+
   emit()
 }
 

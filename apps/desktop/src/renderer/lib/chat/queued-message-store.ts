@@ -28,6 +28,18 @@ export const updateQueuedMessages = (
   }
 }
 
+export const takeNextQueuedMessage = (
+  sessionId: string
+): QueuedPromptMessage | undefined => {
+  const [nextMessage] = getQueuedMessages(sessionId)
+
+  if (nextMessage) {
+    updateQueuedMessages(sessionId, (messages) => messages.slice(1))
+  }
+
+  return nextMessage
+}
+
 const subscribe = (listener: () => void): (() => void) => {
   listeners.add(listener)
 

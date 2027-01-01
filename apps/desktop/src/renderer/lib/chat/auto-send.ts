@@ -60,3 +60,33 @@ export const shouldSendChatAutomatically = ({
     hasAnsweredTrailingInputToolCall(lastMessage)
   )
 }
+
+// A run that ends awaiting tool approval — or suspended on an unanswered
+// ask_user / propose_plan tool — reaches "ready" mid-turn; typed follow-ups must
+// queue (not send) until the user responds, or the resume would carry a dangling
+// tool_use the provider rejects. The input-required check mirrors auto-send's
+// trailing-part rule: the suspended call is the message's last part.
+export const hasPendingToolApproval = (
+  message: UIMessage | undefined
+): boolean => {
+  if (message?.role !== "assistant") {
+    return false
+  }
+
+  if (
+    message.parts
+      .filter(isToolUIPart)
+      .some((part) => part.state === "approval-requested")
+  ) {
+    return true
+  }
+
+  const trailing = message.parts.at(-1)
+
+  return (
+    trailing !== undefined &&
+    isToolUIPart(trailing) &&
+    isInputRequiredToolPartType(trailing.type) &&
+    trailing.state === "input-available"
+  )
+}
