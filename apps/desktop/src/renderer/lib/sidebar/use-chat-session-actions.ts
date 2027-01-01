@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { useCallback, useMemo } from "react"
 
+import { stopSessionChatsExcept } from "@/renderer/lib/chat/session-chat-store"
 import { orpc, rpcClient } from "@/renderer/lib/rpc"
 import { sortChatSessionsByUpdatedAt } from "@/renderer/lib/sidebar/chat-sessions"
 
@@ -69,6 +70,7 @@ export const useChatSessionActions = () => {
         chatSessionsQueryKey,
         activeSessions
       )
+      stopSessionChatsExcept(activeSessions.map((session) => session.id))
 
       if (
         !currentSessionId ||
