@@ -174,6 +174,23 @@ describe("writable child tools — approval path", () => {
     expect(captureFileCheckpointMock).not.toHaveBeenCalled()
   })
 
+  it("tells the child why the user denied the call", async () => {
+    registerApprovalMock.mockResolvedValue({
+      approved: false,
+      denialReason: "改用 pnpm",
+      reason: "responded"
+    })
+    const tools = buildTools([], { write: vi.fn() })
+
+    const output = await run<{ error?: string }>(
+      tools.bash,
+      { command: "npm install" },
+      "tc-denied-reason"
+    )
+
+    expect(output.error).toContain("改用 pnpm")
+  })
+
   it("runs an approved bash command and records its output", async () => {
     approve()
     const toolCalls: Parameters<typeof buildTools>[0] = []

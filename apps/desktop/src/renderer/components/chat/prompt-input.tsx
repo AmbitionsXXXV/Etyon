@@ -52,6 +52,7 @@ import {
 import { ComposerPlanQueue } from "@/renderer/components/chat/composer-plan-queue"
 import { ComposerVideoSkillChip } from "@/renderer/components/chat/composer-video-skill"
 import { ImagenLightbox } from "@/renderer/components/chat/imagen-message"
+import { QueuedMessageEditor } from "@/renderer/components/chat/queued-message-editor"
 import {
   ACCEPTED_ATTACHMENT_MEDIA_TYPES,
   attachmentsToContextText,
@@ -64,6 +65,13 @@ import type {
   AttachmentRejectionReason,
   ComposerAttachment
 } from "@/renderer/lib/chat/attachments"
+import {
+  clearDraft,
+  getDraftAttachments,
+  getDraftContent,
+  saveDraftAttachments,
+  saveDraftContent
+} from "@/renderer/lib/chat/composer-draft-store"
 import { shouldSuggestImageSkill } from "@/renderer/lib/chat/image-skill"
 import { getImageFileName } from "@/renderer/lib/chat/imagen-message"
 import type { ComposerPlanQueueProps } from "@/renderer/lib/chat/plan-queue"
@@ -77,7 +85,6 @@ import {
   PROJECT_MENTION_NODE_TYPE,
   PROMPT_COMMAND_PALETTE_ITEM_LIMIT,
   applyPlanCommandPrefixToPromptEditorJson,
-  buildPromptEditorJsonFromMessage,
   buildPromptMentionItemGroups,
   filterPromptCommandPaletteItems,
   createPromptTemplateCommandText,
@@ -1489,6 +1496,10 @@ export const PromptInput = ({
   onMentionQueryChange,
   onPermissionModeChange,
   onPromptTemplateQueryChange,
+  draftKey,
+  onEditQueuedMessage,
+  onQueueEditingChange,
+  onSendQueuedMessage,
   onQueuedMessagesReorder,
   onRemoveQueuedMessage,
   onStop,
@@ -1511,6 +1522,7 @@ export const PromptInput = ({
   queueEditLabel,
   queueRemoveLabel,
   queueReorderLabel,
+  queueSendLabel,
   onStagedAttachmentRemoved,
   onStagedAttachmentsConsumed,
   screenAwarenessCaptureLabel = "Capture focused window",
@@ -1596,6 +1608,11 @@ export const PromptInput = ({
   ) => void
   onPermissionModeChange: (mode: AgentPermissionMode) => void
   onPromptTemplateQueryChange?: (query: string | null) => void
+  /** Session whose unsent draft this composer keeps. */
+  draftKey?: string
+  onEditQueuedMessage?: (id: string, text: string) => void
+  onQueueEditingChange?: (isEditing: boolean) => void
+  onSendQueuedMessage?: (id: string) => void
   onQueuedMessagesReorder?: (messages: QueuedPromptMessage[]) => void
   onRemoveQueuedMessage?: (id: string) => void
   onStop?: () => void
@@ -1622,6 +1639,7 @@ export const PromptInput = ({
   queueEditLabel?: string
   queueRemoveLabel?: string
   queueReorderLabel?: string
+  queueSendLabel?: string
   onStagedAttachmentRemoved?: (id: string) => Promise<void>
   onStagedAttachmentsConsumed?: (ids: string[]) => Promise<void>
   screenAwarenessCaptureLabel?: string
@@ -1656,6 +1674,13 @@ export const PromptInput = ({
   const [promptInputValue, setPromptInputValue] = useState("")
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([])
   const [attachmentError, setAttachmentError] = useState<string | null>(null)
+  const [editingQueuedMessageId, setEditingQueuedMessageId] = useState<
+    string | null
+  >(null)
+  const attachmentsRef = useRef(attachments)
+  attachmentsRef.current = attachments
+  // Set once the draft is restored, so the empty editor never overwrites it.
+  const draftKeyRef = useRef<string | undefined>(undefined)
   const isQueuedMessageEntering = useEntranceGuard({
     ids: queuedMessages.map((message) => message.id)
   })
@@ -1987,6 +2012,11 @@ export const PromptInput = ({
       },
       onUpdate: ({ editor: nextEditor }) => {
         syncPromptInputValue(nextEditor)
+
+        if (draftKeyRef.current) {
+          saveDraftContent(draftKeyRef.current, nextEditor.getJSON())
+        }
+
         updateActiveRanges(nextEditor)
       }
     },
@@ -2007,8 +2037,35 @@ export const PromptInput = ({
   }, [activePromptTemplateRange, onPromptTemplateQueryChange])
 
   useEffect(() => {
-    editor?.setEditable(!(disabled || isSubmitting))
+    editor?.setEditable(!(disabled || isSubmitting), false)
   }, [disabled, editor, isSubmitting])
+
+  // The composer can stay mounted across a session switch, so swap in the
+  // session's own draft instead of carrying the previous one over.
+  useEffect(() => {
+    if (!(editor && draftKey)) {
+      return
+    }
+
+    editor.commands.setContent(getDraftContent(draftKey) ?? "", {
+      emitUpdate: false
+    })
+    draftKeyRef.current = draftKey
+    syncPromptInputValue(editor)
+    updateActiveRanges(editor)
+    const savedAttachments = getDraftAttachments(draftKey)
+    attachmentsRef.current = savedAttachments
+    setAttachments((current) => [
+      ...current.filter((entry) => entry.kind === "screen-capture"),
+      ...savedAttachments
+    ])
+    setAttachmentError(null)
+
+    return () => {
+      draftKeyRef.current = undefined
+      saveDraftAttachments(draftKey, attachmentsRef.current)
+    }
+  }, [draftKey, editor, syncPromptInputValue, updateActiveRanges])
 
   const pickedWebElement = usePickedWebElement()
 
@@ -2223,6 +2280,7 @@ export const PromptInput = ({
       return
     }
 
+    const submittedDraftKey = draftKey
     setIsSubmitting(true)
 
     try {
@@ -2240,6 +2298,16 @@ export const PromptInput = ({
           .filter((entry) => entry.kind === "screen-capture")
           .map((entry) => entry.id)
       )
+
+      if (submittedDraftKey) {
+        clearDraft(submittedDraftKey)
+      }
+
+      // Another session opened meanwhile; its draft is in the editor now.
+      if (submittedDraftKey !== draftKeyRef.current) {
+        return
+      }
+
       editor.commands.clearContent()
       setPromptInputValue("")
       setAttachments([])
@@ -2254,6 +2322,7 @@ export const PromptInput = ({
   }, [
     attachments,
     disabled,
+    draftKey,
     editor,
     imageInputEnabled,
     imageInputCountError,
@@ -2262,33 +2331,19 @@ export const PromptInput = ({
     onSubmit
   ])
 
-  const handleEditQueuedMessage = useCallback(
-    (message: QueuedPromptMessage) => {
-      if (!editor) {
-        return
-      }
+  const handleCommitQueuedMessage = (
+    message: QueuedPromptMessage,
+    text: string
+  ): void => {
+    setEditingQueuedMessageId(null)
 
-      editor
-        .chain()
-        .setContent(buildPromptEditorJsonFromMessage(message))
-        .focus("end")
-        .run()
-      syncPromptInputValue(editor)
-      // Restore any attached images so editing a queued message is lossless
-      // (queued file urls are still inline data URLs, not yet persisted).
-      setAttachments(
-        (message.files ?? []).map((file) => ({
-          dataUrl: file.url,
-          id: crypto.randomUUID(),
-          mediaType: file.mediaType,
-          name: file.filename ?? "image"
-        }))
-      )
-      setAttachmentError(null)
-      onRemoveQueuedMessage?.(message.id)
-    },
-    [editor, onRemoveQueuedMessage, syncPromptInputValue]
-  )
+    const nextText = text.trim()
+
+    // Emptying a text-only row leaves it as it was; Remove deletes it.
+    if (nextText || message.files?.length) {
+      onEditQueuedMessage?.(message.id, nextText)
+    }
+  }
 
   const handleSelectMentionItemClick = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
@@ -2627,16 +2682,41 @@ export const PromptInput = ({
                   <HeroPromptInput.Queue.Item.Handle
                     aria-label={queueReorderLabel}
                   />
-                  <HeroPromptInput.Queue.Item.Body>
-                    <HeroPromptInput.Queue.Item.Icon />
-                    <HeroPromptInput.Queue.Item.Content>
-                      {message.text}
-                    </HeroPromptInput.Queue.Item.Content>
-                  </HeroPromptInput.Queue.Item.Body>
+                  {editingQueuedMessageId === message.id ? (
+                    <QueuedMessageEditor
+                      label={queueEditLabel}
+                      onCancel={() => setEditingQueuedMessageId(null)}
+                      onCommit={(text) =>
+                        handleCommitQueuedMessage(message, text)
+                      }
+                      onEditingChange={onQueueEditingChange}
+                      text={message.text}
+                    />
+                  ) : (
+                    <HeroPromptInput.Queue.Item.Body>
+                      <HeroPromptInput.Queue.Item.Icon />
+                      <HeroPromptInput.Queue.Item.Content>
+                        {message.text}
+                      </HeroPromptInput.Queue.Item.Content>
+                    </HeroPromptInput.Queue.Item.Body>
+                  )}
                   <HeroPromptInput.Queue.Item.Actions>
+                    {onSendQueuedMessage ? (
+                      <HeroPromptInput.Queue.Item.Action
+                        aria-label={queueSendLabel}
+                        onPress={() => onSendQueuedMessage(message.id)}
+                        type="button"
+                      >
+                        <HugeiconsIcon
+                          icon={SentIcon}
+                          size={15}
+                          strokeWidth={2}
+                        />
+                      </HeroPromptInput.Queue.Item.Action>
+                    ) : null}
                     <HeroPromptInput.Queue.Item.Action
                       aria-label={queueEditLabel}
-                      onPress={() => handleEditQueuedMessage(message)}
+                      onPress={() => setEditingQueuedMessageId(message.id)}
                       type="button"
                     >
                       <HugeiconsIcon

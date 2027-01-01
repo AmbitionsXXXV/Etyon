@@ -114,11 +114,13 @@ export const respondToChildApproval = async ({
   approved,
   approvalId,
   db,
+  denialReason,
   rememberCommand
 }: {
   approved: boolean
   approvalId: string
   db: AppDatabase
+  denialReason?: string
   rememberCommand: boolean
 }): Promise<RespondToChildApprovalResult> => {
   const parsed = parseChildApprovalId(approvalId)
@@ -129,7 +131,7 @@ export const respondToChildApproval = async ({
 
   // Synchronous resolve right after the pending check closes the window where an
   // abort/timeout could settle the broker between check and resolve.
-  if (!resolveApproval(approvalId, approved)) {
+  if (!resolveApproval(approvalId, approved, denialReason)) {
     return { ok: false }
   }
 

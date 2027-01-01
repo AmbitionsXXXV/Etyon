@@ -6,7 +6,6 @@ import { Button, Chip, Disclosure, Tooltip } from "@heroui/react"
 import {
   ArrowTurnBackwardIcon,
   BrainIcon,
-  Cancel01Icon,
   CheckmarkCircle01Icon,
   ComputerTerminal02Icon,
   FileCodeIcon,
@@ -20,6 +19,7 @@ import { useEffect, useState } from "react"
 import type { ReactNode } from "react"
 
 import { TerminalOutput } from "@/renderer/components/chat/terminal-output"
+import { ToolDenialActions } from "@/renderer/components/chat/tool-denial-actions"
 import {
   getBrowserToolAction,
   getBrowserToolPreview,
@@ -513,16 +513,16 @@ const ToolApprovalActions = ({
           </Tooltip.Content>
         </Tooltip>
       ) : null}
-      <Button
+      <ToolDenialActions
         isDisabled={isApprovalActionDisabled}
-        onPress={() => onApprovalResponse(part, false)}
-        size="sm"
-        type="button"
-        variant="danger-soft"
-      >
-        <HugeiconsIcon icon={Cancel01Icon} size={13} />
-        {t("chat.toolTrace.deny")}
-      </Button>
+        onDeny={(denialReason) => {
+          if (denialReason) {
+            onApprovalResponse(part, false, { denialReason })
+          } else {
+            onApprovalResponse(part, false)
+          }
+        }}
+      />
     </motion.div>
   )
 }

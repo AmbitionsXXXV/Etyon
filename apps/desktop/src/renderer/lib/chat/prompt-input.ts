@@ -1001,42 +1001,18 @@ export const splitPromptTextByMentions = ({
   return parts
 }
 
-// Rebuilds editor document JSON from a queued message so it can be loaded back
-// into the composer for editing. Inverse of extractPromptEditorPayload: text
-// segments become text nodes and inline mentions become projectMention nodes.
-export const buildPromptEditorJsonFromMessage = ({
-  mentions,
-  text
-}: {
-  mentions: ChatMention[]
+// An edited row keeps only the mentions its text still names.
+export const editQueuedMessageText = (
+  message: QueuedPromptMessage,
   text: string
-}): PromptEditorJsonNode => {
-  const paragraphContent = splitPromptTextByMentions({
-    mentions,
+): QueuedPromptMessage => ({
+  ...message,
+  mentions: splitPromptTextByMentions({
+    mentions: message.mentions,
     text
-  }).flatMap((part): PromptEditorJsonNode[] => {
-    if (part.type === "mention") {
-      return [
-        {
-          attrs: { ...part.mention },
-          type: PROJECT_MENTION_NODE_TYPE
-        }
-      ]
-    }
-
-    return part.text ? [{ text: part.text, type: "text" }] : []
-  })
-
-  return {
-    content: [
-      {
-        content: paragraphContent,
-        type: "paragraph"
-      }
-    ],
-    type: "doc"
-  }
-}
+  }).flatMap((part) => (part.type === "mention" ? [part.mention] : [])),
+  text
+})
 
 export const COMPOSITION_SUBMIT_GUARD_MS = 100
 export const EMPTY_PROMPT_TEMPLATE_ITEMS: PromptTemplate[] = []

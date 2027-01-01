@@ -94,6 +94,18 @@ describe("chat tool ui helpers", () => {
       },
       reason: "Denied in chat UI."
     })
+
+    respondToAssistantToolApproval({
+      addToolApprovalResponse,
+      approved: false,
+      buildChatRequestOptions,
+      denialReason: "改用 pnpm",
+      latestUserMentions,
+      part: approvalPart
+    })
+    expect(addToolApprovalResponse).toHaveBeenLastCalledWith(
+      expect.objectContaining({ approved: false, reason: "改用 pnpm" })
+    )
   })
 
   it("remembers a command only when approving an approval-requested part", () => {
