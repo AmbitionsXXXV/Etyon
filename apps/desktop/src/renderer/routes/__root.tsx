@@ -101,8 +101,8 @@ const InsetHeader = () => {
           >
             <SidebarTrigger aria-label={t("sidebar.toggleSidebar")} />
 
-            <Tooltip>
-              <Tooltip.Trigger>{searchButton}</Tooltip.Trigger>
+            <Tooltip closeDelay={0} delay={0}>
+              {searchButton}
               <Tooltip.Content placement="bottom">
                 {t("sidebar.search")}
               </Tooltip.Content>
@@ -111,8 +111,8 @@ const InsetHeader = () => {
             {isCreatingChatSession ? (
               newChatButton
             ) : (
-              <Tooltip>
-                <Tooltip.Trigger>{newChatButton}</Tooltip.Trigger>
+              <Tooltip closeDelay={0} delay={0}>
+                {newChatButton}
                 <Tooltip.Content placement="bottom">
                   {t("actions.newChat")}
                 </Tooltip.Content>
@@ -179,7 +179,7 @@ const RootComponent = () => {
         </>
       )}
 
-      <Toast.Provider />
+      <Toast.Provider placement="bottom end" />
 
       <TanStackDevtools
         plugins={[

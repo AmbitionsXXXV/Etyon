@@ -69,6 +69,12 @@
     --ctx-user: #3987e5;
   }
 
+  /* HeroUI's default light field border is transparent, so unchecked
+     checkboxes vanish on white surfaces. */
+  :root[data-theme="light"] {
+    --field-border: var(--border);
+  }
+
   :root[data-liquid-glass] {
     --background: oklch(97.02% 0 0 / 80%);
     --overlay: oklch(100% 0 0 / 90%);

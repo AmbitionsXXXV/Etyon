@@ -1292,8 +1292,8 @@ const ProjectGroupsSection = ({
         {isCreatingProjectChatSession ? (
           addProjectButton
         ) : (
-          <Tooltip>
-            <Tooltip.Trigger>{addProjectButton}</Tooltip.Trigger>
+          <Tooltip closeDelay={0} delay={0}>
+            {addProjectButton}
             <Tooltip.Content placement="bottom">
               {addProjectLabel}
             </Tooltip.Content>
@@ -1574,8 +1574,8 @@ export const AppSidebar = () => {
         <>
           <SidebarTrigger aria-label={t("sidebar.toggleSidebar")} />
 
-          <Tooltip>
-            <Tooltip.Trigger>{searchButton}</Tooltip.Trigger>
+          <Tooltip closeDelay={0} delay={0}>
+            {searchButton}
             <Tooltip.Content placement="bottom">
               {t("sidebar.search")}
             </Tooltip.Content>
@@ -1584,8 +1584,8 @@ export const AppSidebar = () => {
           {isCreatingChatSession ? (
             newChatButton
           ) : (
-            <Tooltip>
-              <Tooltip.Trigger>{newChatButton}</Tooltip.Trigger>
+            <Tooltip closeDelay={0} delay={0}>
+              {newChatButton}
               <Tooltip.Content placement="bottom">
                 {t("actions.newChat")}
               </Tooltip.Content>
