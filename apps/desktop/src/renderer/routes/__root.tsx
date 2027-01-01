@@ -179,7 +179,9 @@ const RootComponent = () => {
         </>
       )}
 
-      <Toast.Provider placement="bottom end" />
+      {/* Top right, below the title bar: the bottom corner covers the chat
+          composer's send button. */}
+      <Toast.Provider className="top-12" placement="top end" />
 
       <TanStackDevtools
         plugins={[
